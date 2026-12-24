@@ -28,9 +28,10 @@ flash.
 | 32 | 2,368 | 97.33% | 95.33% | 46,013 | 639.1   | 19.43 | 1,565 | 20,548 | 1,176 |
 | 64 | 4,736 | 97.33% | 96.44% | 91,726 | 1,274.0 | 19.37 | 785   | 23,044 | 1,208 |
 
-![accuracy vs latency](fig_accuracy_vs_latency.png)
+<img width="1152" height="736" alt="image" src="https://github.com/user-attachments/assets/babf2263-2e76-463b-a6ce-b1f50d5d7a80" />
+<img width="1152" height="640" alt="image" src="https://github.com/user-attachments/assets/571274bb-9d7d-459d-a531-a6d00d89157a" />
 
-![cycles vs MACs](fig_cycles_vs_macs.png)
+
 
 On-device accuracy matches the host-side integer reference **exactly** at every
 width — same images right, same images wrong. The board also verifies its own
