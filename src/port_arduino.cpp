@@ -48,6 +48,62 @@ static bool dwt_start(void)
 static bool dwt_ok = false;
 
 /* ------------------------------------------------------------------ */
+/* clock configuration                                                  */
+/* ------------------------------------------------------------------ */
+/*
+ * STM32duino's default for this board runs the PLL from the internal HSI:
+ * 8 MHz / 2 * 16 = 64 MHz. The Nucleo-F103RB can do 72 MHz, because the
+ * ST-LINK feeds an 8 MHz clock into OSC_IN -- note that is a clock signal,
+ * not a crystal, so HSE must be started in BYPASS mode. 8 MHz * 9 = 72 MHz.
+ *
+ * The core declares SystemClock_Config() weak, so defining it here (with C
+ * linkage -- the same mangling trap as setup/loop) replaces it.
+ *
+ * If HSE fails to start, this falls back to the 64 MHz HSI configuration
+ * rather than hanging. Boards differ in how the ST-LINK clock is routed, and
+ * a board that silently runs slower is far easier to diagnose than one that
+ * never boots -- port_clock_hz() reports which you actually got.
+ */
+extern "C" void SystemClock_Config(void)
+{
+    RCC_OscInitTypeDef osc = {};
+    RCC_ClkInitTypeDef clk = {};
+
+    /* Preferred: HSE bypass 8 MHz -> PLL x9 -> 72 MHz */
+    osc.OscillatorType   = RCC_OSCILLATORTYPE_HSE;
+    osc.HSEState         = RCC_HSE_BYPASS;
+    osc.HSEPredivValue   = RCC_HSE_PREDIV_DIV1;
+    osc.PLL.PLLState     = RCC_PLL_ON;
+    osc.PLL.PLLSource    = RCC_PLLSOURCE_HSE;
+    osc.PLL.PLLMUL       = RCC_PLL_MUL9;
+
+    if (HAL_RCC_OscConfig(&osc) != HAL_OK) {
+        /* Fallback: HSI/2 * 16 -> 64 MHz (the core's default) */
+        RCC_OscInitTypeDef hsi = {};
+        hsi.OscillatorType      = RCC_OSCILLATORTYPE_HSI;
+        hsi.HSIState            = RCC_HSI_ON;
+        hsi.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+        hsi.PLL.PLLState        = RCC_PLL_ON;
+        hsi.PLL.PLLSource       = RCC_PLLSOURCE_HSI_DIV2;
+        hsi.PLL.PLLMUL          = RCC_PLL_MUL16;
+        if (HAL_RCC_OscConfig(&hsi) != HAL_OK) {
+            return;             /* leave whatever the core set up */
+        }
+    }
+
+    clk.ClockType      = RCC_CLOCKTYPE_HCLK   | RCC_CLOCKTYPE_SYSCLK
+                       | RCC_CLOCKTYPE_PCLK1  | RCC_CLOCKTYPE_PCLK2;
+    clk.SYSCLKSource   = RCC_SYSCLKSOURCE_PLLCLK;
+    clk.AHBCLKDivider  = RCC_SYSCLK_DIV1;
+    clk.APB1CLKDivider = RCC_HCLK_DIV2;   /* APB1 is limited to 36 MHz */
+    clk.APB2CLKDivider = RCC_HCLK_DIV1;
+
+    /* 2 wait states covers anything above 48 MHz, so this is correct for
+     * both the 72 MHz and the 64 MHz outcome. */
+    HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_2);
+}
+
+/* ------------------------------------------------------------------ */
 
 void port_init(void)
 {
@@ -103,12 +159,20 @@ int port_timing_is_exact(void)
 /* ------------------------------------------------------------------ */
 /* Arduino supplies main(); hand control straight to the application.    */
 
-void setup(void)
+/*
+ * NOTE the extern "C". STM32duino's main.cpp looks for `setup` and `loop` as
+ * unmangled C symbols; defining them as ordinary C++ functions here emits
+ * _Z5setupv instead and the link fails with "undefined reference to setup".
+ *
+ * This is core-specific, not universal -- the ESP32 core declares them with
+ * C++ linkage, where adding extern "C" causes the opposite error.
+ */
+extern "C" void setup(void)
 {
     app_run();          /* never returns */
 }
 
-void loop(void)
+extern "C" void loop(void)
 {
     /* unreachable */
 }

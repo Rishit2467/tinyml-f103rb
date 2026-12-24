@@ -101,6 +101,9 @@ def main():
     ap.add_argument("--limit", type=int, default=0,
                     help="only send the first N samples (0 = all)")
     ap.add_argument("--timeout", type=float, default=3.0)
+    ap.add_argument("--json", dest="jsonpath",
+                    help="also write the results to this file as JSON, for "
+                         "sweep.py or your own plotting")
     args = ap.parse_args()
 
     if not args.port and not args.execcmd:
@@ -195,6 +198,27 @@ def main():
         print(f"cycles per MAC    : {statistics.median(cycles)/info['macs']:.2f}")
     print(f"throughput        : {clk/statistics.median(cycles):.0f} inferences/s")
     print("=" * 52)
+
+    if args.jsonpath:
+        import json
+        with open(args.jsonpath, "w") as f:
+            json.dump({
+                "samples":      n,
+                "correct":      correct,
+                "accuracy_pct": acc,
+                "clock_hz":     clk,
+                "cyc_min":      min(cycles),
+                "cyc_median":   int(statistics.median(cycles)),
+                "cyc_max":      max(cycles),
+                "us_median":    us(statistics.median(cycles)),
+                "macs":         info.get("macs"),
+                "hidden":       info.get("hid"),
+                "model_ram_b":  info.get("ram"),
+                "weights_in_ram": info.get("wram"),
+                "timing_exact": info.get("exact"),
+                "malformed":    bad,
+            }, f, indent=2)
+        print(f"wrote {args.jsonpath}")
     return 0
 
 
